@@ -91,7 +91,7 @@
     // --- 1. WEB AUDIO API: 1985 NES SOCCER ŞUT SESİ + 94 ARCADE ---
     let audioCtx = null;
     let soundEnabled = true;
-    let useNes85Kick = true; // Varsayılan: 1985 NES Soccer şut efekti
+    let useNes85Kick = true;
 
     function ensureAudio() {
       if (!soundEnabled) return null;
@@ -110,9 +110,8 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      const duration = 0.075; // 75 ms kuru ve kısa retro darbe
+      const duration = 0.075;
 
-      // Gürültü (Noise) kanalı: lo-fi sample-hold ile 1985 NES metalik/kaba şut dokusu
       const bufferSize = Math.floor(ctx.sampleRate * duration);
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -143,7 +142,6 @@
       filter.connect(noiseGain);
       noiseGain.connect(ctx.destination);
 
-      // Üçgen (Triangle) kanal: kısa NES alt vuruşu
       const osc = ctx.createOscillator();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(260, now);
@@ -223,16 +221,16 @@
       charging: false,
       ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, owner: null },
       home: [
-        { x: 240, y: 300, vx: 0, vy: 0, color: '#38bdf8' },
-        { x: 350, y: 180, vx: 0, vy: 0, color: '#38bdf8' },
-        { x: 350, y: 420, vx: 0, vy: 0, color: '#38bdf8' },
-        { x: 110, y: 300, vx: 0, vy: 0, color: '#0284c7' } // GK
+        { x: 240, y: 300, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
+        { x: 350, y: 180, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
+        { x: 350, y: 420, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
+        { x: 110, y: 300, vx: 0, vy: 0, r: 12, color: '#0284c7' }
       ],
       away: [
-        { x: 560, y: 300, vx: 0, vy: 0, color: '#f87171' },
-        { x: 450, y: 180, vx: 0, vy: 0, color: '#f87171' },
-        { x: 450, y: 420, vx: 0, vy: 0, color: '#f87171' },
-        { x: 690, y: 300, vx: 0, vy: 0, color: '#dc2626' } // GK
+        { x: 560, y: 300, vx: 0, vy: 0, r: 12, color: '#f87171' },
+        { x: 450, y: 180, vx: 0, vy: 0, r: 12, color: '#f87171' },
+        { x: 450, y: 420, vx: 0, vy: 0, r: 12, color: '#f87171' },
+        { x: 690, y: 300, vx: 0, vy: 0, r: 12, color: '#dc2626' }
       ],
       activeIdx: 0
     };
@@ -242,7 +240,7 @@
       const hPos = [[240, 300], [350, 180], [350, 420], [110, 300]];
       const aPos = [[560, 300], [450, 180], [450, 420], [690, 300]];
       state.home.forEach((p, i) => { p.x = hPos[i][0]; p.y = hPos[i][1]; p.vx = 0; p.vy = 0; });
-      state.away.forEach((p, i) => { p.x = aPos[i][0]; p.y = aPos[i][1]; p.vx = 0; p.vy: 0; });
+      state.away.forEach((p, i) => { p.x = aPos[i][0]; p.y = aPos[i][1]; p.vx = 0; p.vy = 0; });
       state.activeIdx = 0;
     }
 
@@ -251,7 +249,7 @@
       const dx = state.ball.x - p.x;
       const dy = state.ball.y - p.y;
       const dist = Math.hypot(dx, dy);
-      if (state.ball.owner === p || dist < 24) {
+      if (state.ball.owner === p || dist < 26) {
         const angle = Math.atan2(state.ball.y - p.y, state.ball.x - p.x) || 0;
         const speed = 7 + powerRatio * 9;
         state.ball.vx = Math.cos(angle) * speed;
@@ -265,7 +263,7 @@
       const p = state.home[state.activeIdx];
       const dx = state.ball.x - p.x;
       const dy = state.ball.y - p.y;
-      if (state.ball.owner === p || Math.hypot(dx, dy) < 24) {
+      if (state.ball.owner === p || Math.hypot(dx, dy) < 26) {
         let best = state.home[0];
         let bestDist = Infinity;
         state.home.forEach((mate, idx) => {
@@ -290,7 +288,6 @@
         state.charge = Math.min(1, state.charge + dt * 1.4);
       }
 
-      // Aktif oyuncu hareketi
       const active = state.home[state.activeIdx];
       let mx = 0, my = 0;
       if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
@@ -304,13 +301,11 @@
         active.y += (my / len) * 210 * dt;
       }
 
-      // Basit rakip AI
       const chaser = state.away[0];
       const aAngle = Math.atan2(state.ball.y - chaser.y, state.ball.x - chaser.x);
       chaser.x += Math.cos(aAngle) * 135 * dt;
       chaser.y += Math.sin(aAngle) * 135 * dt;
 
-      // Top fiziği
       state.ball.x += state.ball.vx;
       state.ball.y += state.ball.vy;
       state.ball.vx *= 0.975;
@@ -321,7 +316,6 @@
         state.ball.y = Math.max(50 + state.ball.r, Math.min(H - 50 - state.ball.r, state.ball.y));
       }
 
-      // Oyuncu-top teması
       [...state.home, ...state.away].forEach((pl) => {
         const d = Math.hypot(state.ball.x - pl.x, state.ball.y - pl.y);
         if (d < pl.r + state.ball.r) {
@@ -333,7 +327,6 @@
         }
       });
 
-      // Gol kontrolü
       const inGoalY = state.ball.y > 235 && state.ball.y < 365;
       if (state.ball.x > W - 55 && inGoalY) {
         state.homeScore += 1;
@@ -356,7 +349,6 @@
     function draw() {
       ctx.clearRect(0, 0, W, H);
 
-      // Çim şeritleri
       const stripes = 10;
       const sw = W / stripes;
       for (let i = 0; i < stripes; i++) {
@@ -364,7 +356,6 @@
         ctx.fillRect(i * sw, 0, sw + 1, H);
       }
 
-      // Saha çizgileri
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 3;
       ctx.strokeRect(45, 50, W - 90, H - 100);
@@ -377,16 +368,13 @@
       ctx.arc(W / 2, H / 2, 70, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Kaleler
       ctx.fillStyle = 'rgba(255,255,255,0.18)';
       ctx.fillRect(20, 235, 25, 130);
       ctx.strokeRect(20, 235, 25, 130);
       ctx.fillRect(W - 45, 235, 25, 130);
       ctx.strokeRect(W - 45, 235, 25, 130);
 
-      // Oyuncular
       [...state.home, ...state.away].forEach((p, idx) => {
-        p.r = 12;
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -396,7 +384,6 @@
         ctx.stroke();
       });
 
-      // Top
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(state.ball.x, state.ball.y, state.ball.r, 0, Math.PI * 2);
@@ -405,7 +392,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Şut gücü barı
       if (state.charging) {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(W / 2 - 70, 14, 140, 12);
