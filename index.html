@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RETRO KICK '94 — 16-Bit Arcade Football PWA</title>
+  <title>SOCCER '85 RETRO — PWA</title>
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#070b14" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     body {
@@ -38,8 +36,17 @@
       padding: 10px 14px;
       border-radius: 8px;
     }
-    .score { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #facc15; }
-    .controls-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .score {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #facc15;
+    }
+    .controls-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     button {
       background: #1e293b;
       color: #f8fafc;
@@ -52,15 +59,20 @@
       cursor: pointer;
     }
     button:hover { background: #334155; }
-    button.active { background: #16a34a; border-color: #22c55e; color: #052e16; }
+    button.active {
+      background: #16a34a;
+      border-color: #22c55e;
+      color: #052e16;
+    }
     canvas {
       width: 100%;
       max-width: 820px;
       aspect-ratio: 4 / 3;
-      background: #15803d;
+      background: #1b8a3e;
       border: 3px solid #334155;
       border-radius: 8px;
       display: block;
+      image-rendering: pixelated;
     }
     .hint {
       font-size: 12px;
@@ -72,9 +84,9 @@
 </head>
 <body>
   <div class="hud">
-    <div class="score" id="scoreboard">HOME 0 - 0 AWAY | 01:30</div>
+    <div class="score" id="scoreboard">MAVİ 0 - 0 KIRMIZI | 01:30</div>
     <div class="controls-bar">
-      <button id="kickModeBtn" class="active" title="Şut ses efektini değiştir">ŞUT SESİ: 85 NES</button>
+      <button id="kickModeBtn" class="active">ŞUT SESİ: 85 NES</button>
       <button id="soundToggleBtn">SES: AÇIK</button>
       <button id="restartBtn">YENİ MAÇ</button>
       <button id="installBtn" style="display:none;">PWA YÜKLE</button>
@@ -84,12 +96,12 @@
   <canvas id="pitch" width="800" height="600"></canvas>
 
   <div class="hint">
-    Hareket: <b>WASD / Yön Tuşları</b> • Pas: <b>X / J</b> • Şut (Basılı Tut): <b>Z / K / Space</b> • Oyuncu Değiştir: <b>Q / Tab</b>
+    Koş: <b>WASD / Yön Tuşları</b> • Pas: <b>X / J</b> • Şut (Basılı Tut): <b>Z / K / Space</b> • Adam Değiştir: <b>Q / Tab</b>
   </div>
 
- <script>
+  <script>
     window.addEventListener('DOMContentLoaded', () => {
-      // --- 1. WEB AUDIO API: 1985 NES SOCCER ŞUT SESİ + 94 ARCADE ---
+      // --- 1. 1985 NES SOCCER ŞUT SESİ + 94 ARCADE ---
       let audioCtx = null;
       let soundEnabled = true;
       let useNes85Kick = true;
@@ -136,7 +148,7 @@
         filter.Q.value = 1.4;
 
         const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.34, now);
+        noiseGain.gain.setValueAtTime(0.35, now);
         noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         noise.connect(filter);
@@ -149,7 +161,7 @@
         osc.frequency.exponentialRampToValueAtTime(55, now + duration);
 
         const oscGain = ctx.createGain();
-        oscGain.gain.setValueAtTime(0.25, now);
+        oscGain.gain.setValueAtTime(0.26, now);
         oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         osc.connect(oscGain);
@@ -179,11 +191,8 @@
       }
 
       function playKickSound(power = 0.7) {
-        if (useNes85Kick) {
-          playNes85Kick();
-        } else {
-          playArcade94Kick(power);
-        }
+        if (useNes85Kick) playNes85Kick();
+        else playArcade94Kick(power);
       }
 
       function playGoalSound() {
@@ -205,7 +214,7 @@
         });
       }
 
-      // --- 2. OYUN MOTORU ---
+      // --- 2. SOCCER '85 ADAMLAR & OYUN ---
       const canvas = document.getElementById('pitch');
       const ctx = canvas.getContext('2d');
       const scoreboard = document.getElementById('scoreboard');
@@ -214,69 +223,128 @@
       const H = canvas.height;
       const keys = {};
 
+      function createPlayer(x, y, homeX, homeY, team, shirt, shorts, isGK = false) {
+        return {
+          x, y, homeX, homeY,
+          vx: 0, vy: 0,
+          r: 14,
+          team,
+          shirt,
+          shorts,
+          isGK,
+          animPhase: Math.random() * 6,
+          facing: team === 'home' ? 1 : -1
+        };
+      }
+
       let state = {
         homeScore: 0,
         awayScore: 0,
         timeLeft: 90,
         charge: 0,
         charging: false,
-        ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, owner: null },
-        home: [
-          { x: 240, y: 300, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
-          { x: 350, y: 180, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
-          { x: 350, y: 420, vx: 0, vy: 0, r: 12, color: '#38bdf8' },
-          { x: 110, y: 300, vx: 0, vy: 0, r: 12, color: '#0284c7' }
-        ],
-        away: [
-          { x: 560, y: 300, vx: 0, vy: 0, r: 12, color: '#f87171' },
-          { x: 450, y: 180, vx: 0, vy: 0, r: 12, color: '#f87171' },
-          { x: 450, y: 420, vx: 0, vy: 0, r: 12, color: '#f87171' },
-          { x: 690, y: 300, vx: 0, vy: 0, r: 12, color: '#dc2626' }
-        ],
-        activeIdx: 0
+        activeIdx: 0,
+        ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, spin: 0 },
+        home: [],
+        away: []
       };
 
-      function resetPositions() {
-        state.ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, owner: null };
-        const hPos = [[240, 300], [350, 180], [350, 420], [110, 300]];
-        const aPos = [[560, 300], [450, 180], [450, 420], [690, 300]];
-        state.home.forEach((p, i) => { p.x = hPos[i][0]; p.y = hPos[i][1]; p.vx = 0; p.vy = 0; });
-        state.away.forEach((p, i) => { p.x = aPos[i][0]; p.y = aPos[i][1]; p.vx = 0; p.vy = 0; });
+      function buildSquads() {
+        state.home = [
+          createPlayer(365, 300, 340, 300, 'home', '#2563eb', '#ffffff', false), // Santrafor (başlangıçta aktif)
+          createPlayer(280, 185, 290, 185, 'home', '#2563eb', '#ffffff', false), // Sol kanat
+          createPlayer(280, 415, 290, 415, 'home', '#2563eb', '#ffffff', false), // Sağ kanat
+          createPlayer(185, 300, 195, 300, 'home', '#2563eb', '#ffffff', false), // Orta saha
+          createPlayer(92,  300, 92,  300, 'home', '#facc15', '#0f172a', true)   // Kaleci
+        ];
+
+        state.away = [
+          createPlayer(445, 300, 460, 300, 'away', '#dc2626', '#ffffff', false), // Rakip 1
+          createPlayer(520, 185, 510, 185, 'away', '#dc2626', '#ffffff', false), // Rakip 2
+          createPlayer(520, 415, 510, 415, 'away', '#dc2626', '#ffffff', false), // Rakip 3
+          createPlayer(615, 300, 605, 300, 'away', '#dc2626', '#ffffff', false), // Rakip 4
+          createPlayer(708, 300, 708, 300, 'away', '#22c55e', '#0f172a', true)   // Rakip Kaleci
+        ];
+
+        state.ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 7, spin: 0 };
         state.activeIdx = 0;
+        state.charge = 0;
+        state.charging = false;
+      }
+
+      function getControlledPlayer() {
+        return state.home[state.activeIdx] || state.home[0];
+      }
+
+      function switchActivePlayer() {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 4; i++) {
+          if (i === state.activeIdx) continue;
+          const p = state.home[i];
+          const d = Math.hypot(state.ball.x - p.x, state.ball.y - p.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        state.activeIdx = bestIdx;
       }
 
       function shootBall(powerRatio = 0.75) {
-        const p = state.home[state.activeIdx];
-        const dx = state.ball.x - p.x;
-        const dy = state.ball.y - p.y;
-        const dist = Math.hypot(dx, dy);
-        if (state.ball.owner === p || dist < 26) {
-          const angle = Math.atan2(state.ball.y - p.y, state.ball.x - p.x) || 0;
-          const speed = 7 + powerRatio * 9;
+        const p = getControlledPlayer();
+        const dist = Math.hypot(state.ball.x - p.x, state.ball.y - p.y);
+        if (dist < 34) {
+          const aimX = W - 50 - state.ball.x;
+          const aimY = (H / 2 + (Math.random() - 0.5) * 90) - state.ball.y;
+          const angle = Math.atan2(aimY, aimX);
+          const speed = 7.5 + powerRatio * 9.5;
           state.ball.vx = Math.cos(angle) * speed;
           state.ball.vy = Math.sin(angle) * speed;
-          state.ball.owner = null;
           playKickSound(powerRatio);
         }
       }
 
       function passBall() {
-        const p = state.home[state.activeIdx];
-        const dx = state.ball.x - p.x;
-        const dy = state.ball.y - p.y;
-        if (state.ball.owner === p || Math.hypot(dx, dy) < 26) {
-          let best = state.home[0];
-          let bestDist = Infinity;
-          state.home.forEach((mate, idx) => {
-            if (idx === state.activeIdx || idx === 3) return;
+        const p = getControlledPlayer();
+        const dist = Math.hypot(state.ball.x - p.x, state.ball.y - p.y);
+        if (dist < 34) {
+          let bestMate = state.home[0];
+          let bestScore = -Infinity;
+          for (let i = 0; i < 4; i++) {
+            if (i === state.activeIdx) continue;
+            const mate = state.home[i];
             const d = Math.hypot(mate.x - p.x, mate.y - p.y);
-            if (d < bestDist) { bestDist = d; best = mate; }
-          });
-          const angle = Math.atan2(best.y - state.ball.y, best.x - state.ball.x);
-          state.ball.vx = Math.cos(angle) * 7.5;
-          state.ball.vy = Math.sin(angle) * 7.5;
-          state.ball.owner = null;
+            const forwardBonus = (mate.x - p.x) * 0.6;
+            const score = forwardBonus - Math.abs(d - 160);
+            if (score > bestScore) {
+              bestScore = score;
+              bestMate = mate;
+            }
+          }
+          const angle = Math.atan2(bestMate.y - state.ball.y, bestMate.x - state.ball.x);
+          state.ball.vx = Math.cos(angle) * 8.2;
+          state.ball.vy = Math.sin(angle) * 8.2;
           playKickSound(0.35);
+        }
+      }
+
+      function moveTowards(entity, tx, ty, speed, dt) {
+        const dx = tx - entity.x;
+        const dy = ty - entity.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 3) {
+          entity.vx = (dx / dist) * speed;
+          entity.vy = (dy / dist) * speed;
+          entity.x += entity.vx * dt;
+          entity.y += entity.vy * dt;
+          if (Math.abs(entity.vx) > 6) {
+            entity.facing = entity.vx >= 0 ? 1 : -1;
+          }
+          entity.animPhase += dt * 15;
+        } else {
+          entity.vx = 0;
+          entity.vy = 0;
         }
       }
 
@@ -286,118 +354,263 @@
         }
 
         if (state.charging) {
-          state.charge = Math.min(1, state.charge + dt * 1.4);
+          state.charge = Math.min(1, state.charge + dt * 1.45);
         }
 
-        const active = state.home[state.activeIdx];
+        // 1. Seçili adam (oyuncu kontrolü)
+        const user = getControlledPlayer();
         let mx = 0, my = 0;
-        if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+        if (keys['ArrowLeft']  || keys['KeyA']) mx -= 1;
         if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
-        if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
-        if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+        if (keys['ArrowUp']    || keys['KeyW']) my -= 1;
+        if (keys['ArrowDown']  || keys['KeyS']) my += 1;
 
         if (mx || my) {
           const len = Math.hypot(mx, my);
-          active.x += (mx / len) * 210 * dt;
-          active.y += (my / len) * 210 * dt;
+          user.vx = (mx / len) * 215;
+          user.vy = (my / len) * 215;
+          user.x += user.vx * dt;
+          user.y += user.vy * dt;
+          if (mx !== 0) user.facing = mx > 0 ? 1 : -1;
+          user.animPhase += dt * 16;
+        } else {
+          user.vx = 0;
+          user.vy = 0;
         }
 
-        const chaser = state.away[0];
-        const aAngle = Math.atan2(state.ball.y - chaser.y, state.ball.x - chaser.x);
-        chaser.x += Math.cos(aAngle) * 135 * dt;
-        chaser.y += Math.sin(aAngle) * 135 * dt;
+        // 2. Takım arkadaşları (topa göre alan ve destek koşusu)
+        for (let i = 0; i < 4; i++) {
+          if (i === state.activeIdx) continue;
+          const mate = state.home[i];
+          const targetX = Math.max(85, Math.min(W - 85, mate.homeX + (state.ball.x - W / 2) * 0.45));
+          const targetY = Math.max(75, Math.min(H - 75, mate.homeY + (state.ball.y - H / 2) * 0.35));
+          moveTowards(mate, targetX, targetY, 130, dt);
+        }
 
+        // 3. Mavi kaleci
+        const homeGK = state.home[4];
+        const gkTargetY = Math.max(245, Math.min(355, state.ball.y));
+        moveTowards(homeGK, 92, gkTargetY, 125, dt);
+
+        // 4. Rakip kırmızı adamlar (en yakını topa baskı yapar, diğerleri koşar)
+        let closestAwayIdx = 0;
+        let closestAwayDist = Infinity;
+        for (let i = 0; i < 4; i++) {
+          const d = Math.hypot(state.ball.x - state.away[i].x, state.ball.y - state.away[i].y);
+          if (d < closestAwayDist) {
+            closestAwayDist = d;
+            closestAwayIdx = i;
+          }
+        }
+
+        for (let i = 0; i < 4; i++) {
+          const opp = state.away[i];
+          if (i === closestAwayIdx) {
+            moveTowards(opp, state.ball.x, state.ball.y, 155, dt);
+            // Rakip adam topa yakınsa kendi kalesine doğru vurur
+            if (Math.hypot(state.ball.x - opp.x, state.ball.y - opp.y) < 22 && Math.random() < 0.08) {
+              const ang = Math.atan2(240 + Math.random() * 120 - state.ball.y, 70 - state.ball.x);
+              state.ball.vx = Math.cos(ang) * 7.2;
+              state.ball.vy = Math.sin(ang) * 7.2;
+              playKickSound(0.45);
+            }
+          } else {
+            const tx = Math.max(120, Math.min(W - 85, opp.homeX + (state.ball.x - W / 2) * 0.4));
+            const ty = Math.max(75, Math.min(H - 75, opp.homeY + (state.ball.y - H / 2) * 0.35));
+            moveTowards(opp, tx, ty, 120, dt);
+          }
+        }
+
+        // 5. Kırmızı kaleci
+        const awayGK = state.away[4];
+        moveTowards(awayGK, 708, gkTargetY, 130, dt);
+
+        // Saha sınırları
+        [...state.home, ...state.away].forEach((p) => {
+          p.x = Math.max(58, Math.min(W - 58, p.x));
+          p.y = Math.max(66, Math.min(H - 66, p.y));
+        });
+
+        // 6. Top hareketi ve adam-top teması
         state.ball.x += state.ball.vx;
         state.ball.y += state.ball.vy;
-        state.ball.vx *= 0.975;
-        state.ball.vy *= 0.975;
+        state.ball.vx *= 0.972;
+        state.ball.vy *= 0.972;
+        state.ball.spin += (Math.abs(state.ball.vx) + Math.abs(state.ball.vy)) * 0.12;
 
-        if (state.ball.y < 50 + state.ball.r || state.ball.y > H - 50 - state.ball.r) {
+        if (state.ball.y < 52 + state.ball.r || state.ball.y > H - 52 - state.ball.r) {
           state.ball.vy *= -0.8;
-          state.ball.y = Math.max(50 + state.ball.r, Math.min(H - 50 - state.ball.r, state.ball.y));
+          state.ball.y = Math.max(52 + state.ball.r, Math.min(H - 52 - state.ball.r, state.ball.y));
         }
 
-        [...state.home, ...state.away].forEach((pl) => {
-          const d = Math.hypot(state.ball.x - pl.x, state.ball.y - pl.y);
-          if (d < pl.r + state.ball.r) {
-            const ang = Math.atan2(state.ball.y - pl.y, state.ball.x - pl.x);
-            state.ball.x = pl.x + Math.cos(ang) * (pl.r + state.ball.r + 1);
-            state.ball.y = pl.y + Math.sin(ang) * (pl.r + state.ball.r + 1);
-            state.ball.vx = Math.cos(ang) * 3.5;
-            state.ball.vy = Math.sin(ang) * 3.5;
+        [...state.home, ...state.away].forEach((p) => {
+          const dx = state.ball.x - p.x;
+          const dy = state.ball.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < p.r + state.ball.r && d > 0.001) {
+            const nx = dx / d;
+            const ny = dy / d;
+            state.ball.x = p.x + nx * (p.r + state.ball.r + 1);
+            state.ball.y = p.y + ny * (p.r + state.ball.r + 1);
+            state.ball.vx = nx * 4.2 + p.vx * 0.025;
+            state.ball.vy = ny * 4.2 + p.vy * 0.025;
           }
         });
 
+        // 7. Gol ve taç/aut çizgileri
         const inGoalY = state.ball.y > 235 && state.ball.y < 365;
-        if (state.ball.x > W - 55 && inGoalY) {
+        if (state.ball.x > W - 52 && inGoalY) {
           state.homeScore += 1;
           playGoalSound();
-          resetPositions();
-        } else if (state.ball.x < 55 && inGoalY) {
+          buildSquads();
+        } else if (state.ball.x < 52 && inGoalY) {
           state.awayScore += 1;
           playGoalSound();
-          resetPositions();
-        } else if (state.ball.x < 40 || state.ball.x > W - 40) {
-          state.ball.vx *= -0.7;
-          state.ball.x = Math.max(45, Math.min(W - 45, state.ball.x));
+          buildSquads();
+        } else if (state.ball.x < 46 || state.ball.x > W - 46) {
+          state.ball.vx *= -0.72;
+          state.ball.x = Math.max(48, Math.min(W - 48, state.ball.x));
         }
 
         const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, '0');
         const secs = String(Math.floor(state.timeLeft % 60)).padStart(2, '0');
-        scoreboard.textContent = `HOME ${state.homeScore} - ${state.awayScore} AWAY | ${mins}:${secs}`;
+        scoreboard.textContent = `MAVİ ${state.homeScore} - ${state.awayScore} KIRMIZI | ${mins}:${secs}`;
+      }
+
+      // 1985 NES Soccer tarzı koşan piksel adam çizimi
+      function drawSoccerMan(p, isActive) {
+        const x = Math.round(p.x);
+        const y = Math.round(p.y);
+        const moving = Math.hypot(p.vx, p.vy) > 12;
+        const swing = moving ? Math.sin(p.animPhase) * 6 : 0;
+
+        // Seçili oyuncunun altındaki sarı halka
+        if (isActive) {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 14, 14, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Gölge
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 13, 11, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sol ve sağ bacaklar (koşarken ileri-geri açılır)
+        ctx.strokeStyle = '#fbd38d';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(x - 3, y + 5);
+        ctx.lineTo(x - 3 + swing, y + 13);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x + 3, y + 5);
+        ctx.lineTo(x + 3 - swing, y + 13);
+        ctx.stroke();
+
+        // Şort
+        ctx.fillStyle = p.shorts;
+        ctx.fillRect(x - 6, y + 1, 12, 5);
+
+        // Forma gövdesi
+        ctx.fillStyle = p.shirt;
+        ctx.fillRect(x - 7, y - 7, 14, 9);
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x - 7, y - 7, 14, 9);
+
+        // Kollar
+        ctx.strokeStyle = '#fbd38d';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, y - 5);
+        ctx.lineTo(x - 10, y + 1 - swing * 0.4);
+        ctx.moveTo(x + 8, y - 5);
+        ctx.lineTo(x + 10, y + 1 + swing * 0.4);
+        ctx.stroke();
+
+        // Kafa
+        ctx.fillStyle = '#fbd38d';
+        ctx.beginPath();
+        ctx.arc(x, y - 12, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Retro saç / kafa bandı
+        ctx.fillStyle = p.team === 'home' ? '#1e3a8a' : '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(x, y - 13.5, 5.5, Math.PI, 0);
+        ctx.fill();
       }
 
       function draw() {
         ctx.clearRect(0, 0, W, H);
 
+        // Çim şeritleri
         const stripes = 10;
         const sw = W / stripes;
         for (let i = 0; i < stripes; i++) {
-          ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+          ctx.fillStyle = i % 2 === 0 ? '#1b8a3e' : '#167534';
           ctx.fillRect(i * sw, 0, sw + 1, H);
         }
 
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        // Saha çizgileri
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.lineWidth = 3;
-        ctx.strokeRect(45, 50, W - 90, H - 100);
+        ctx.strokeRect(46, 52, W - 92, H - 104);
+
+        // Orta çizgi ve orta yuvarlak
         ctx.beginPath();
-        ctx.moveTo(W / 2, 50);
-        ctx.lineTo(W / 2, H - 50);
+        ctx.moveTo(W / 2, 52);
+        ctx.lineTo(W / 2, H - 52);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(W / 2, H / 2, 70, 0, Math.PI * 2);
+        ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        ctx.fillRect(20, 235, 25, 130);
-        ctx.strokeRect(20, 235, 25, 130);
-        ctx.fillRect(W - 45, 235, 25, 130);
-        ctx.strokeRect(W - 45, 235, 25, 130);
+        // Ceza sahaları
+        ctx.strokeRect(46, 175, 110, 250);
+        ctx.strokeRect(W - 156, 175, 110, 250);
 
-        [...state.home, ...state.away].forEach((p, idx) => {
-          ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.lineWidth = idx === state.activeIdx ? 3 : 1.5;
-          ctx.strokeStyle = idx === state.activeIdx ? '#facc15' : '#090d16';
-          ctx.stroke();
-        });
+        // Kaleler
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(20, 235, 26, 130);
+        ctx.strokeRect(20, 235, 26, 130);
+        ctx.fillRect(W - 46, 235, 26, 130);
+        ctx.strokeRect(W - 46, 235, 26, 130);
 
+        // Tüm adamları Y koordinatına göre derinlik sırasıyla çiz
+        const allMen = [
+          ...state.home.map((p, idx) => ({ p, isActive: idx === state.activeIdx })),
+          ...state.away.map((p) => ({ p, isActive: false }))
+        ].sort((a, b) => a.p.y - b.p.y);
+
+        allMen.forEach(({ p, isActive }) => drawSoccerMan(p, isActive));
+
+        // Top
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(state.ball.x, state.ball.y, state.ball.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#0f172a';
+        ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 2;
         ctx.stroke();
 
+        // Şut gücü barı
         if (state.charging) {
           ctx.fillStyle = '#0f172a';
-          ctx.fillRect(W / 2 - 70, 14, 140, 12);
+          ctx.fillRect(W / 2 - 75, 14, 150, 12);
           ctx.fillStyle = state.charge > 0.75 ? '#ef4444' : '#facc15';
-          ctx.fillRect(W / 2 - 68, 16, 136 * state.charge, 8);
+          ctx.fillRect(W / 2 - 73, 16, 146 * state.charge, 8);
         }
       }
 
@@ -421,7 +634,7 @@
         }
         if (e.code === 'KeyQ' || e.code === 'Tab') {
           e.preventDefault();
-          state.activeIdx = (state.activeIdx + 1) % 3;
+          switchActivePlayer();
         }
       });
 
@@ -452,10 +665,10 @@
         state.homeScore = 0;
         state.awayScore = 0;
         state.timeLeft = 90;
-        resetPositions();
+        buildSquads();
       });
 
-      // --- 3. PWA KURULUM & SERVICE WORKER ---
+      // --- 3. PWA ---
       let deferredPrompt = null;
       const installBtn = document.getElementById('installBtn');
 
@@ -477,7 +690,7 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
 
-      resetPositions();
+      buildSquads();
       draw();
       requestAnimationFrame(loop);
     });
