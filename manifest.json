@@ -1,1 +1,25 @@
-
+{
+  "name": "RETRO KICK '94",
+  "short_name": "RETRO KICK '94",
+  "description": "16-bit top-down retro arcade football PWA with 1985 NES kick audio and GitHub Pages support.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
