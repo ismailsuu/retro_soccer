@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retro-kick-94-v1';
+const CACHE_NAME = 'retro-kick-94-v2';
 const ASSETS = [
   './',
   './index.html',
